@@ -1,6 +1,24 @@
-# Caferati plugins for Codex
+# Caferati agent plugins
 
-Choose the skill that fits the work. Each plugin installs independently and includes its instructions and references. The two drawing tools use local commands that you install separately.
+Use **CAPE** to compare agent architectures, diagnose a limitation or turn a conclusion into project guidance. Its seven recipes and fifteen conclusions work without the CAPE CLI. The two drawing tools below use separate local commands.
+
+## Start with CAPE
+
+Check for an existing `cape` skill first. If the enabled copy is the one you want, use it. For example, ask your agent “All three drafts use the same layout. Which CAPE conclusions could explain the repetition? Check what the tool allowed and propose one test.”
+
+**GitHub Copilot CLI** · Run `copilot skill list --json` in the project. An existing project or personal skill can take precedence over a plugin. If you need a copy, follow the portable instructions below. If you installed a plugin, also check `copilot plugin list --json`. Verify the source and enabled state in a fresh session.
+
+**Gemini CLI** · Run `gemini skills list` from the trusted project root. Check the location. A nested directory can select a personal copy instead. Gemini prefers project skills over personal skills and `.agents` over `.gemini` within each scope. For a Gemini-only installation, use the reviewed skill folder with `gemini skills install "$checkout/skills/cape" --scope workspace` or choose `--scope user`. Here `$checkout` is the absolute path to a local checkout of the [CAPE research release](https://github.com/rcaferati/cape-principle/tree/v1.0.0).
+
+**Codex** · Check your skills and installed plugins. If you need CAPE, use the Caferati marketplace below or the portable skill. Choose one route.
+
+### Portable skill
+
+Use the complete [CAPE skill folder](https://github.com/rcaferati/cape-principle/tree/v1.0.0/skills/cape), including all ten references. For one project, place it at `.agents/skills/cape` in the project root. For personal use, place it at `~/.agents/skills/cape`. Restart the client and verify the selected copy.
+
+Before installing, check the project and home directories for existing copies in `.agents/skills`, `.gemini/skills` and your client's own skill directory. Preserve any local changes. An unattended installation can replace a customized folder. Removing a shared copy affects every client using it. For a Gemini-native installation, check the scope and use `gemini skills uninstall cape --scope workspace` or `--scope user`. Check again for a previously hidden copy.
+
+## Codex catalog
 
 | I want to… | Codex plugin | What it needs |
 | --- | --- | --- |
@@ -55,7 +73,7 @@ codex plugin list --available --json
 
 ## Try one task
 
-- **CAPE** — “All three drafts use the same layout. Which CAPE conclusions could explain the repetition? Check what the tool allowed and propose one test.”
+- **CAPE** — “Which decisions must still be possible after this handoff? Use the CAPE recipe on future freedom to check the plan.”
 - **CAPE Render** — “Draw two colorways of the same poster. Keep the type and placement fixed. Compare both local prints.”
 - **Creative Figma** — “Preview Night Bloom locally. Show me the image and keep the editor closed.”
 
@@ -84,6 +102,12 @@ To review one package independently, add `--only cape` to the build command. To 
 
 For Creative Figma, record the source tag, npm runtime, original plugin (`upstreamPluginVersion`) and compact wrapper (`pluginVersion`) separately. Reserve versions of the full package in `reservedOriginalVersions` before assigning a wrapper version. A reservation does not announce a release. The original catalog may also list CAPE and Render at pinned commits. Verify that each pin is publicly accessible and installs correctly before distributing those entries.
 
+## Support and privacy
+
+For an installation issue, [report the client, version and failing step](https://github.com/rcaferati/agent-plugins/issues). For questions about CAPE or its evidence, [use the research repository](https://github.com/rcaferati/cape-principle/issues). Omit credentials, private paths and project content from public reports.
+
+The CAPE skill contains Markdown instructions and references. It has no executable hooks or network service. Your agent client controls which context it sends to its provider. Review permissions before letting an agent read sensitive material or change files.
+
 ## Licensing
 
-The [MIT license](LICENSE) covers marketplace code, manifests and configuration. The drawing tools retain their MIT notices. [CAPE’s notice](plugins/cape/NOTICE.md) identifies the CC0 guide and CC BY 4.0 writing.
+The [MIT license](LICENSE) covers marketplace code, manifests and configuration. The drawing tools retain their MIT notices. [CAPE’s notice](plugins/cape/NOTICE.md) identifies the CC0 1.0 guide and the CC BY 4.0 instructions and references. Preserve the credit and license and identify any changes when redistributing that writing.
