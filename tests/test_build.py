@@ -1,0 +1,158 @@
+"""Run with Python 3.11+ and the three local tagged repositories. No network."""
+from copy import deepcopy
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import build as b
+
+SOURCES = Path(sys.argv.pop(1)).resolve() if len(sys.argv) > 1 else None
+RAW = (ROOT / "sources.json").read_bytes()
+SPEC = b.inventory(RAW)
+
+
+class Catalog(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not SOURCES or not SOURCES.is_dir():
+            raise ValueError("Pass the local source directory as the first argument")
+        cls.files = b.generate(SPEC, SOURCES)
+
+    def test_rebuild_and_independent_packages(self):
+        self.assertEqual(self.files, b.generated_tree(ROOT))
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name in ("first", "second"):
+                out = root / name
+                b.write_new(out, b.generate(SPEC, SOURCES))
+                self.assertEqual(b.generated_tree(out), self.files)
+                with self.assertRaises(FileExistsError):
+                    b.write_new(out, self.files)
+            for plugin in SPEC["plugins"]:
+                name = plugin["name"]
+                repo = plugin["repository"].split("/")[1]
+                single = root / name
+                single.mkdir()
+                (single / repo).symlink_to(SOURCES / repo, target_is_directory=True)
+                subset = b.generate(SPEC, single, name)
+                self.assertEqual(subset, b.generated_tree(ROOT, name))
+                self.assertEqual(sum(p.endswith("/SKILL.md") for p in subset), 1)
+                links = b.check_links({p: data for p, data in subset.items() if "/skills/" in p})
+                self.assertEqual(links, {"cape": 57, "cape-render": 2, "creative-figma": 0}[name])
+
+    def test_invalid_inventory(self):
+        with self.assertRaises(ValueError):
+            b.inventory(RAW.replace(b'"format":', b'"format": 1, "format":'))
+        with self.assertRaises(ValueError):
+            b.inventory(RAW.replace(b'"LICENSE.md":', b'"LICENSE.md": {}, "LICENSE.md":'))
+        changes = [
+            ("", "unknown", True), ("", "marketplace", "Caferati"),
+            ("policy", "installation", "INSTALLED_BY_DEFAULT"),
+            ("plugins/0", "name", "CAPE"), ("plugins/0", "tag", "main"),
+            ("plugins/1", "name", "cape"), ("plugins/1", "pluginVersion", "01.2.3"),
+            ("plugins/2", "pluginVersion", "0.2.1"), ("plugins/2", "license", "CC0-1.0"),
+            ("plugins/2", "commands", []), ("plugins/2", "commit", "HEAD"),
+            ("plugins/1", "npm", "cape-render@0.1.2"), ("plugins/0", "skillDigest", "0"*64),
+            ("plugins/0/files/LICENSE.md", "mode", "100755"),
+            ("plugins/0/files", "../escape", {"sha256": "0"*64, "mode": "100644"}),
+            ("plugins/0/metadata", "hooks", {}), ("plugins/1/metadata/extensions", "extra", {}),
+            ("plugins/1/metadata/extensions/com.openai", "requires_local_executor", False),
+            ("plugins/0/metadata/extensions/com.openai/interface", "unknown", "ignored"),
+            ("plugins/0/metadata/extensions/com.openai/interface", "displayName", "Other"),
+        ]
+        for path, key, value in changes:
+            spec = deepcopy(SPEC)
+            ref = spec
+            for part in filter(None, path.split("/")):
+                ref = ref[int(part)] if isinstance(ref, list) else ref[part]
+            ref[key] = value
+            with self.subTest(path=path, key=key), self.assertRaises(ValueError):
+                b.inventory(b.encode(spec))
+        bad = deepcopy(SPEC)
+        bad["plugins"][1] = bad["plugins"][0]
+        with self.assertRaises(ValueError):
+            b.inventory(b.encode(bad))
+
+    def test_bad_sources(self):
+        for key, value in [("commit", "0"*40), ("tag", "v999.0.0")]:
+            bad = deepcopy(SPEC)
+            bad["plugins"][0][key] = value
+            with self.assertRaises(ValueError):
+                b.generate(bad, SOURCES)
+        bad = deepcopy(SPEC)
+        bad["plugins"][1]["files"]["LICENSE"]["sha256"] = "0"*64
+        with self.assertRaises(ValueError):
+            b.generate(bad, SOURCES)
+        with tempfile.TemporaryDirectory() as td, self.assertRaises(ValueError):
+            b.generate(SPEC, Path(td))
+        bad = deepcopy(SPEC)
+        bad["plugins"][2]["metadata"]["description"] = "Changed meaning"
+        with self.assertRaises(ValueError):
+            b.generate(bad, SOURCES)
+
+    def test_catalog_drift(self):
+        for path, value in [("name", "Cape"), ("name", "creative-figma"),
+                            ("source", {"source": "local", "path": "./plugins/missing"}),
+                            ("extra", True), ("policy", {})]:
+            bad = self.files.copy()
+            catalog = b.unpack(bad[b.CATALOG])
+            catalog["plugins"][0][path] = value
+            bad[b.CATALOG] = b.encode(catalog)
+            with self.assertRaises(ValueError):
+                b.compare(self.files, bad)
+
+    def test_files_and_links(self):
+        name = "plugins/cape/skills/cape/SKILL.md"
+        for attack in ("symlink", "executable", "extra", "missing", "edited", "subtree", "unknown catalog"):
+            with self.subTest(attack=attack), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder) / "build"
+                b.write_new(root, self.files)
+                file = root / name
+                if attack == "symlink":
+                    file.unlink()
+                    file.symlink_to(ROOT / name)
+                elif attack == "executable":
+                    file.chmod(0o755)
+                elif attack == "extra":
+                    (file.parent / "unlisted.md").touch()
+                elif attack == "missing":
+                    (file.parent / "references/guide.md").unlink()
+                elif attack == "edited":
+                    file.write_bytes(file.read_bytes() + b"\n")
+                elif attack == "subtree":
+                    shutil.rmtree(root / "plugins/cape-render")
+                else:
+                    (root / ".agents/extra.json").touch()
+                with self.assertRaises(ValueError):
+                    b.compare(self.files, b.generated_tree(root))
+        for link in ("missing.md", "#missing", "../escape", "file:///private-key"):
+            with self.assertRaises(ValueError):
+                b.check_links({"SKILL.md": f"[wrong]({link})".encode()})
+
+    def test_independent_upgrade(self):
+        for i, name in enumerate(b.PRODUCTS):
+            with self.subTest(name=name):
+                spec = deepcopy(SPEC)
+                p = spec["plugins"][i]
+                x, y, z = b.version(p["pluginVersion"])
+                p["pluginVersion"] = f"{x}.{y}.{z+1}"
+                files = b.generate(b.inventory(b.encode(spec)), SOURCES)
+                changed = {k for k in self.files if files[k] != self.files[k]}
+                self.assertEqual(changed, {f"plugins/{name}/plugin.json"})
+                b.release_guard(spec, files, SPEC, self.files)
+                with self.assertRaises(ValueError):
+                    b.release_guard(SPEC, self.files, spec, files)
+                with self.assertRaises(ValueError):
+                    b.release_guard(SPEC, files, SPEC, self.files)
+                with self.assertRaises(ValueError):
+                    b.release_guard(SPEC, dict(self.files, **{f"plugins/{name}/extra": b""}),
+                                    SPEC, self.files)
+
+
+if __name__ == "__main__":
+    unittest.main()

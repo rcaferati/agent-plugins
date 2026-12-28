@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cape",
+  "version": "1.0.0",
+  "description": "Apply the CAPE Principle to agent architectures, interfaces and workflows. Use seven recipes and fifteen conclusions offline.",
+  "author": {
+    "name": "Rafael Caferati"
+  },
+  "homepage": "https://github.com/rcaferati/cape-principle#readme",
+  "repository": "https://github.com/rcaferati/cape-principle",
+  "license": "CC-BY-4.0 AND CC0-1.0",
+  "keywords": [
+    "cape",
+    "agents",
+    "architecture",
+    "workflows"
+  ],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": false,
+      "interface": {
+        "displayName": "The CAPE Principle",
+        "shortDescription": "Design agent environments and diagnose lost choices",
+        "category": "Developer Tools",
+        "defaultPrompt": [
+          "Use CAPE to compare two agent workflows for the same goal and budget."
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "format": 1,
+  "marketplace": "caferati",
+  "displayName": "Caferati",
+  "author": "Rafael Caferati",
+  "policy": {
+    "installation": "AVAILABLE",
+    "authentication": "ON_INSTALL"
+  },
+  "plugins": [
+    {
+      "name": "cape",
+      "repository": "rcaferati/cape-principle",
+      "tag": "v1.0.0",
+      "commit": "0415820bce598264332e226f567688bba549f669",
+      "npm": "cape-principle@0.1.0",
+      "archiveSHA256": "4e965f5c0a6ed4dab64755c5209bb6f74e988c370b8fb8eea0e2c0a8b90382b6",
+      "skillDigest": "c1ed89ef7fc96dad9ee95efd6b7a7c922af9deee87f86d2d0f1236bd67525b28",
+      "files": {
+        "LICENSE.md": {
+          "sha256": "7ad23b3bb393b59ca43da1c3223f89918c6dfd445396d8a85ed5810386b7f8d7",
+          "mode": "100644"
+        },
+        "docs/LICENSES/CC-BY-4.0.txt": {
+          "sha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411",
+          "mode": "100644"
+        },
+        "docs/LICENSES/CC0-1.0.txt": {
+          "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+          "mode": "100644"
+        },
+        "skills/cape/SKILL.md": {
+          "sha256": "58999c746d81506d2bebe8ea4875fcde07e5e829054c0add4433c3a87378c9a0",
+          "mode": "100644"
+        },
+        "skills/cape/references/conclusions.md": {
+          "sha256": "d702078f2f3b470f9b88733f7e97b60ea23d02c6c0bd0055325ed0605ba71d85",
+          "mode": "100644"
+        },
+        "skills/cape/references/decisions.md": {
+          "sha256": "a68460f9bc1b1ab4dc1fc37964267336edabfa51026606ffbebf6f755611bc18",
+          "mode": "100644"
+        },
+        "skills/cape/references/guide.md": {
+          "sha256": "9ae0c3ea91a6e7151b33ae529c11c83a772710f41d2c4c950024e8d30a33938d",
+          "mode": "100644"
+        },
+        "skills/cape/references/recipe-adapt-cape-to-a-project.md": {
+          "sha256": "45744ee4ef9868a5381cefe23ba928149154e13919dbd68b3e8842df54d38a29",
+          "mode": "100644"
+        },
+        "skills/cape/references/recipe-architect-an-agent.md": {
+          "sha256": "03e87f1ec2ff4a69f160c623008dd8ea217a21bf13cab1653764ed7f4fefe96b",
+          "mode": "100644"
+        },
+        "skills/cape/references/recipe-design-an-mcp-server.md": {
+          "sha256": "a06f079d2edd5fe0a2765b2710a1dd087862c44d2fdbc8bee45e81dddbe2dcc2",
+          "mode": "100644"
+        },
+        "skills/cape/references/recipe-diagnose-agent-failure.md": {
+          "sha256": "ebe3f3e6a545ee0a727e2383b1c600b6b3794e01156efc033fc09875a8dc2953",
+          "mode": "100644"
+        },
+        "skills/cape/references/recipe-eliminate-unnecessary-work.md": {
+          "sha256": "907b33ffd2c20fc8a68505a4d051cb2e16b417e5716beea7d27caf95e892d557",
+          "mode": "100644"
+        },
+        "skills/cape/references/recipe-preserve-future-freedom.md": {
+          "sha256": "27bcb60c58059dc206eb13a1eebcfe14004ca5afac9e81868406b85b836dc2a7",
+          "mode": "100644"
+        },
+        "skills/cape/references/recipe-restore-creative-freedom.md": {
+          "sha256": "c0e137edab3e3f72db05dd13d8c64293d0ac43647bdc6a1e6e73200f9018aa10",
+          "mode": "100644"
+        }
+      },
+      "pluginVersion": "1.0.0",
+      "license": "CC-BY-4.0 AND CC0-1.0",
+      "attribution": "Rafael Caferati and CAPE contributors (2026)",
+      "commands": [],
+      "metadata": {
+        "description": "Apply the CAPE Principle to agent architectures, interfaces and workflows. Use seven recipes and fifteen conclusions offline.",
+        "keywords": [
+          "cape",
+          "agents",
+          "architecture",
+          "workflows"
+        ],
+        "extensions": {
+          "com.openai": {
+            "requires_local_executor": false,
+            "interface": {
+              "displayName": "The CAPE Principle",
+              "shortDescription": "Design agent environments and diagnose lost choices",
+              "category": "Developer Tools",
+              "defaultPrompt": [
+                "Use CAPE to compare two agent workflows for the same goal and budget."
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cape-render",
+      "repository": "rcaferati/cape-render",
+      "tag": "v0.1.1",
+      "commit": "0e5b055ce16fe05733c6edaad8a4e7875913a37b",
+      "npm": "cape-render@0.1.1",
+      "archiveSHA256": "c5326f3f99943176f36f58f57476e2bb72061d6ca905e01c62a5f84302f020ff",
+      "skillDigest": "6c409107b3fb3069959f22f5dfd8994140fccc9aac72d97d4cf933035da5d554",
+      "files": {
+        "LICENSE": {
+          "sha256": "fb7a5937463d3d44448c19fb906a55ebea831366ca32bb15ee119b3f0bd3603c",
+          "mode": "100644"
+        },
+        "skills/cape-render/SKILL.md": {
+          "sha256": "d814e40cd171f8bd337b04d3158a3bac3b31d2bd16d65e9c6ecc1efd3a295b84",
+          "mode": "100644"
+        },
+        "skills/cape-render/agents/openai.yaml": {
+          "sha256": "8319cc8b4433f20f4fd854809f94cac8d1d44e3ce01179392c01dd7dd896ab10",
+          "mode": "100644"
+        },
+        "skills/cape-render/references/workflow.md": {
+          "sha256": "000752d2c8e6640539d76f81dae8d77ac4013a92cb6b27b1318f6cb535ed040c",
+          "mode": "100644"
+        }
+      },
+      "pluginVersion": "0.1.1",
+      "license": "MIT",
+      "attribution": "Rafael Caferati (2026)",
+      "commands": [
+        "cape-render",
+        "cape-verify"
+      ],
+      "metadata": {
+        "description": "Draw and verify local artwork with editable recipes. Requires the cape-render and cape-verify commands.",
+        "keywords": [
+          "cape",
+          "design",
+          "render",
+          "verification"
+        ],
+        "extensions": {
+          "com.openai": {
+            "requires_local_executor": true,
+            "interface": {
+              "displayName": "CAPE Render",
+              "shortDescription": "Draw, revise and check local JavaScript artwork",
+              "category": "Design",
+              "defaultPrompt": [
+                "Use CAPE Render to draw a poster and verify a second colorway with one fixed accent."
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "creative-figma",
+      "repository": "rcaferati/creative-figma-cli",
+      "tag": "v0.2.1",
+      "commit": "3b79393903e1a1f2cf6f0aaacc90eac65bbedd47",
+      "npm": "creative-figma@0.2.1",
+      "archiveSHA256": "44d1a5c307a93367e13f5ad11444568421c25e5dc4b15db9356afdc55c7e3c5d",
+      "skillDigest": "28d92191c4c5cb402ade587dc4eab4bbfbf6323e413bf2c98b0c8222843e681e",
+      "files": {
+        ".agents/plugins/marketplace.json": {
+          "sha256": "a2fb6b9d76dd2c55809f0579b9900a930b49bf523ffb353bf9313e5e79c5aa8b",
+          "mode": "100644"
+        },
+        "LICENSE": {
+          "sha256": "fb7a5937463d3d44448c19fb906a55ebea831366ca32bb15ee119b3f0bd3603c",
+          "mode": "100644"
+        },
+        "plugin.json": {
+          "sha256": "3d6d09a6256dd88f77687397e60b4df0bd43b502ddfd8727375d699a6bf85902",
+          "mode": "100644"
+        },
+        "skills/creative-figma/SKILL.md": {
+          "sha256": "6bda709e18890e7b113adc2b592242d2729af210f09d804fdacc4e183fe07b3e",
+          "mode": "100644"
+        }
+      },
+      "pluginVersion": "0.2.2",
+      "license": "MIT",
+      "attribution": "Rafael Caferati (2026)",
+      "commands": [
+        "creative-figma"
+      ],
+      "metadata": {
+        "description": "Preview locally with bundled CAPE Render, create editable Figma layers and verify each write. Requires the creative-figma command.",
+        "keywords": [
+          "figma",
+          "design",
+          "cli",
+          "cape"
+        ],
+        "extensions": {
+          "com.openai": {
+            "requires_local_executor": true,
+            "interface": {
+              "displayName": "Creative Figma CLI",
+              "shortDescription": "Preview locally and create editable Figma layers",
+              "category": "Design",
+              "defaultPrompt": [
+                "Use Creative Figma CLI to preview the Last Light posters locally. Keep Figma closed."
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

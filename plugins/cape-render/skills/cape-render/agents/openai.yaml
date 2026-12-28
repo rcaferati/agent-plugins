@@ -1,0 +1,4 @@
+interface:
+  display_name: "CAPE Render"
+  short_description: "Draw, revise and check local JavaScript artwork"
+  default_prompt: "Use $cape-render to draw a poster and verify a second colorway with one fixed accent."

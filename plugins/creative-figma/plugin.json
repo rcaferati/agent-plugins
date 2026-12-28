@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "creative-figma",
+  "version": "0.2.2",
+  "description": "Preview locally with bundled CAPE Render, create editable Figma layers and verify each write. Requires the creative-figma command.",
+  "author": {
+    "name": "Rafael Caferati"
+  },
+  "homepage": "https://github.com/rcaferati/creative-figma-cli#readme",
+  "repository": "https://github.com/rcaferati/creative-figma-cli",
+  "license": "MIT",
+  "keywords": [
+    "figma",
+    "design",
+    "cli",
+    "cape"
+  ],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "Creative Figma CLI",
+        "shortDescription": "Preview locally and create editable Figma layers",
+        "category": "Design",
+        "defaultPrompt": [
+          "Use Creative Figma CLI to preview the Last Light posters locally. Keep Figma closed."
+        ]
+      }
+    }
+  }
+}

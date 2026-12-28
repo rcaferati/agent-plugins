@@ -1,0 +1,72 @@
+# Caferati plugins for Codex
+
+Choose the skill that fits the work. Each plugin installs independently and includes its instructions and references. The two drawing tools use local commands that you install separately.
+
+| I want to… | Codex plugin | What it needs |
+| --- | --- | --- |
+| Compare agent workflows, diagnose a limitation or write a project brief | [The CAPE Principle](plugins/cape/skills/cape/SKILL.md) · `cape@caferati` | The guidance works offline. The [CAPE CLI](https://www.npmjs.com/package/cape-principle/v/0.1.0) is optional. |
+| Draw a series, revise a recipe or compare saved images | [CAPE Render](plugins/cape-render/skills/cape-render/SKILL.md) · `cape-render@caferati` | [CAPE Render 0.1.1](https://github.com/rcaferati/cape-render/tree/v0.1.1) provides `cape-render` and `cape-verify`. |
+| Preview a drawing locally and deliver editable Figma layers | [Creative Figma CLI](plugins/creative-figma/skills/creative-figma/SKILL.md) · `creative-figma@caferati` | [Creative Figma CLI 0.2.1](https://github.com/rcaferati/creative-figma-cli/tree/v0.2.1) includes its own renderer. Only editor operations need a connected Figma file. |
+
+## Start with your registration
+
+Use a Codex CLI with `codex plugin` support. Check which source already provides Caferati.
+
+```sh
+codex plugin marketplace list
+codex plugin list --available
+```
+
+**Already using Creative Figma?** Keep the existing `caferati` registration, plugin and settings. A second source with the same name conflicts with it. If the plugin you want already appears, add only that plugin. If it is absent, keep your current setup and use the [portable CAPE skill](https://github.com/rcaferati/cape-principle/tree/v1.0.0/skills/cape) or [portable Render skill](https://github.com/rcaferati/cape-render/tree/v0.1.1/skills/cape-render). Copy the complete skill folder when using a portable skill. Choose one installation method per skill.
+
+**New registration.** This checkout is a self-hosted Codex marketplace. To try a reviewed local checkout with an empty profile, register its absolute path from the repository root. Keep the checkout in place.
+
+```sh
+codex plugin marketplace add "$(pwd -P)"
+codex plugin list --available
+```
+
+For a Git-backed registration, use `codex plugin marketplace add rcaferati/agent-plugins` instead of the local path **only once that repository is available to you**. Register one source. Confirm that the three entries belong to Caferati.
+
+Run only the line for each plugin you want.
+
+```sh
+codex plugin add cape@caferati
+codex plugin add cape-render@caferati
+codex plugin add creative-figma@caferati
+```
+
+Start a new Codex session and check that each selected skill appears once. If a command is missing, use the corresponding product’s installation guide above. The marketplace never installs npm packages or a browser.
+
+## Try one task
+
+- **CAPE** — “All three drafts use the same layout. Which CAPE conclusions could explain the repetition? Check what the tool allowed and propose one test.”
+- **CAPE Render** — “Draw two colorways of the same poster. Keep the type and placement fixed. Compare both local prints.”
+- **Creative Figma** — “Preview Night Bloom locally. Show me the image and keep the editor closed.”
+
+For local drawing, use Node.js 22.13 or later. On macOS, both tools use the [private render engine](https://github.com/rcaferati/cape-render/blob/v0.1.1/docs/cli.md#macos-engine). If the engine is missing, stop and follow that setup guide. Leave desktop Chrome closed. The generic browser path advice in the Render reference applies to other platforms. Saved print verification works without the engine.
+
+For a handoff, use `cape-render "$RECIPE" --scene` and keep the recipe and complete output together. With Creative Figma installed, set `PRINT` to the returned print path and run `creative-figma check-print --recipe "$RECIPE" --print "$PRINT"`. This checks the saved input without redrawing. A preview grants no permission to change a document. Review and authorize a proposed write separately, then verify the actual result.
+
+## Updates and recovery
+
+The [inventory](sources.json) records independent plugin and product versions. The Creative Figma wrapper is 0.2.2 because it packages only the skill, manifest and license. The original 0.2.1 plugin and the shared wrapper carry the same skill.
+
+Before a Git marketplace refresh, check the source, revision and enabled state of installed siblings. Leave managed, pinned, customized or newer installations in place until the owner reviews a compatible update. For an ordinary registration, use `codex plugin marketplace upgrade caferati` after confirming the release supports that source. Recheck the available and installed versions in a new session. A failed refresh can advance the catalog while retaining an older plugin. Inspect both before retrying. Preserve working files and settings. Avoid editing caches, removing the registration or re-enabling a disabled plugin during recovery.
+
+To remove just one installed plugin, specify its full ID, for example `codex plugin remove cape@caferati`. Recheck the remaining entries.
+
+## Reproduce the packages
+
+The [catalog](.agents/plugins/marketplace.json) points to three local subdirectories. For maintenance, use Python 3.11 or later and Git. Place tagged clones of `cape-principle`, `cape-render` and `creative-figma-cli` under a separate directory named `upstream` beside this checkout. The builder reads Git objects at the pinned commits. It never fetches, checks out a branch or edits a source repository.
+
+```sh
+python3 -IB scripts/build.py --sources ../upstream
+python3 -IB tests/test_build.py ../upstream
+```
+
+To review one package independently, add `--only cape` to the build command. To generate files, supply `--out` with a new directory. For a release, edit only the affected entry in `sources.json`, increase its plugin version and pass `--previous` with the full commit of the last reviewed marketplace release. Compare the generated files before incorporating them. Check the npm archive separately against the recorded SHA-256. Verify both siblings and rehearse the original registration before distributing a change.
+
+## Licensing
+
+The [MIT license](LICENSE) covers marketplace code, manifests and configuration. The drawing tools retain their MIT notices. [CAPE’s notice](plugins/cape/NOTICE.md) identifies the CC0 guide and CC BY 4.0 writing.
