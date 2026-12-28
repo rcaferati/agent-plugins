@@ -69,9 +69,11 @@ def skill_path(name, path):
             name == "cape-render" and relative in {"agents/openai.yaml", "references/workflow.md"})
 
 
-def validate_plugin(p):
+def validate_plugin(p, reserved):
+    original = isinstance(p, dict) and p.get("name") == "creative-figma"
     fields(p, "name repository tag commit npm archiveSHA256 skillDigest files "
-              "pluginVersion license attribution commands metadata")
+              "pluginVersion license attribution commands metadata" +
+              (" upstreamPluginVersion" if original else ""))
     name = p["name"]
     require(name in PRODUCTS, "unknown plugin")
     repo, label, commands, category = PRODUCTS[name]
@@ -82,11 +84,13 @@ def validate_plugin(p):
             re.fullmatch(DIGEST, p["skillDigest"]), "bad digest")
     package = "creative-figma" if name == "creative-figma" else repo
     require(re.fullmatch(re.escape(package) + "@" + SEMVER, p["npm"]), "bad npm identity")
-    if name != "cape":
+    if name == "cape-render":
         require(p["tag"][1:] == p["npm"].split("@")[1], "runtime/tag mismatch")
     version(p["pluginVersion"])
-    if name == "creative-figma":
-        require(version(p["pluginVersion"]) > (0, 2, 1), "version collides with original plugin")
+    if original:
+        require(p["upstreamPluginVersion"] in reserved, "unreserved original plugin version")
+        require(version(p["pluginVersion"]) > (0, 2, 1) and p["pluginVersion"] not in reserved,
+                "version collides with original plugin")
     require(p["commands"] == commands, "runtime mismatch")
     terms = "CC-BY-4.0 AND CC0-1.0" if name == "cape" else "MIT"
     credit = "Rafael Caferati and CAPE contributors (2026)" if name == "cape" else "Rafael Caferati (2026)"
@@ -123,17 +127,30 @@ def validate_plugin(p):
             "incorrect skill tree")
 
 
-def inventory(raw):
+def inventory(raw, *, historical=False):
     spec = unpack(raw)
-    fields(spec, "format marketplace displayName author policy plugins")
-    require(type(spec["format"]) is int and spec["format"] == 1, "unsupported format")
+    require(isinstance(spec, dict) and type(spec.get("format")) is int, "missing format")
+    if historical and spec["format"] == 1:
+        # The first inventory pinned the original manifest to the product tag.
+        fields(spec, "format marketplace displayName author policy plugins")
+        original, = [p for p in spec["plugins"] if p["name"] == "creative-figma"]
+        require("upstreamPluginVersion" not in original, "unexpected legacy version")
+        original["upstreamPluginVersion"] = original["tag"][1:]
+        spec["reservedOriginalVersions"] = {"creative-figma": [original["upstreamPluginVersion"]]}
+        spec["format"] = 2
+    fields(spec, "format marketplace displayName author policy plugins reservedOriginalVersions")
+    require(spec["format"] == 2, "unsupported format")
+    fields(spec["reservedOriginalVersions"], "creative-figma")
+    reserved = spec["reservedOriginalVersions"]["creative-figma"]
+    require(isinstance(reserved, list) and reserved and
+            reserved == sorted(set(reserved), key=version), "invalid original version reservations")
     require((spec["marketplace"], spec["displayName"], spec["author"]) ==
             ("caferati", "Caferati", "Rafael Caferati"), "unexpected publisher")
     require(spec["policy"] == {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
             "unexpected installation policy")
     require(isinstance(spec["plugins"], list), "expected plugins")
     for p in spec["plugins"]:
-        validate_plugin(p)
+        validate_plugin(p, reserved)
     require([p["name"] for p in spec["plugins"]] == list(PRODUCTS), "expected three unique IDs in order")
     return spec
 
@@ -154,6 +171,13 @@ def pinned(p, sources):
     rev = p["commit"]
     tag = "refs/tags/" + p["tag"] + "^{commit}"
     require(git(repo, "rev-parse", "--verify", tag).decode().strip() == rev, "release tag moved")
+    if p["name"] == "creative-figma":
+        # Check the runtime in the pinned Git tree, independently of both manifests.
+        row = git(repo, "ls-tree", rev, "--", "package.json")
+        require(row.startswith(b"100644 blob "), "missing or unsafe runtime manifest")
+        runtime = unpack(git(repo, "cat-file", "blob", rev + ":package.json"))
+        require(runtime["name"] == p["name"] and
+                runtime["version"] == p["npm"].split("@")[1], "runtime manifest mismatch")
     paths = ["skills"] + [key for key in p["files"] if not key.startswith("skills/")]
     rows = git(repo, "ls-tree", "-rz", rev, "--", *paths).split(b"\0")
     blobs = {}
@@ -190,6 +214,34 @@ def check_links(files):
     return count
 
 
+def check_original_catalog(spec, data):
+    """Allow the original root plus only the reviewed, commit-pinned sibling routes."""
+    catalog = unpack(data)
+    fields(catalog, "name interface plugins")
+    require(catalog["name"] == spec["marketplace"] and
+            catalog["interface"] == {"displayName": spec["displayName"]}, "wrong marketplace")
+    require(isinstance(catalog["plugins"], list), "invalid original entries")
+    seen = set()
+    for entry in catalog["plugins"]:
+        fields(entry, "name source policy category")
+        name = entry["name"]
+        require(name in PRODUCTS and name not in seen, "unknown or duplicate original entry")
+        seen.add(name)
+        require(entry["policy"] == spec["policy"] and entry["category"] == PRODUCTS[name][3],
+                "original catalog policy drift")
+        if name == "creative-figma":
+            require(entry["source"] == {"source": "local", "path": "./"}, "original source moved")
+        else:
+            source = entry["source"]
+            fields(source, "source url path sha")
+            require(source["source"] == "git-subdir" and
+                    source["url"] == "https://github.com/rcaferati/agent-plugins.git" and
+                    source["path"] == "plugins/" + name and
+                    re.fullmatch("[0-9a-f]{40}", source["sha"]) and source["sha"] != "0"*40,
+                    "unexpected sibling source or pin")
+    require("creative-figma" in seen, "missing original plugin")
+
+
 def package(spec, p, blobs):
     name = p["name"]
     url = "https://github.com/" + p["repository"]
@@ -200,10 +252,9 @@ def package(spec, p, blobs):
                 "keywords": meta["keywords"], "extensions": meta["extensions"]}
     if name == "creative-figma":
         original = unpack(blobs["plugin.json"])
-        require(original["version"] == p["tag"][1:], "wrong upstream version")
+        require(original["version"] == p["upstreamPluginVersion"], "wrong upstream version")
         require(manifest == dict(original, version=p["pluginVersion"]), "Creative Figma metadata drift")
-        entry, = unpack(blobs[CATALOG])["plugins"]
-        require(entry["name"] == name and entry["policy"] == spec["policy"], "catalog policy drift")
+        check_original_catalog(spec, blobs[CATALOG])
     result = {k: v for k, v in blobs.items() if k.startswith("skills/")}
     require(result[f"skills/{name}/SKILL.md"].startswith(f"---\nname: {name}\ndescription: ".encode()),
             "wrong skill name or frontmatter")
@@ -274,6 +325,13 @@ def release_guard(spec, files, old_spec, old_files, only=None):
     def part(tree, name):
         return {key: data for key, data in tree.items() if key.startswith(f"plugins/{name}/")}
 
+    if only in (None, "creative-figma"):
+        prior = set(old_spec["reservedOriginalVersions"]["creative-figma"])
+        current = set(spec["reservedOriginalVersions"]["creative-figma"])
+        require(prior <= current, "removed original version reservation")
+        old_wrapper = next(p for p in old_spec["plugins"] if p["name"] == "creative-figma")
+        require(all(version(v) > version(old_wrapper["pluginVersion"]) for v in current - prior),
+                "reservation overlaps earlier wrapper versions")
     for p, old in zip(spec["plugins"], old_spec["plugins"], strict=True):
         name = p["name"]
         if only and only != name:
@@ -291,7 +349,7 @@ def release_guard(spec, files, old_spec, old_files, only=None):
 
 def previous(repo, commit):
     require(re.fullmatch("[0-9a-f]{40}", commit), "supply a full baseline commit")
-    spec = inventory(git(repo, "show", commit + ":sources.json"))
+    spec = inventory(git(repo, "show", commit + ":sources.json"), historical=True)
     result = {}
     for row in git(repo, "ls-tree", "-rz", commit, "--", ".agents", "plugins").split(b"\0"):
         if row:

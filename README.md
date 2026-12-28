@@ -8,27 +8,31 @@ Choose the skill that fits the work. Each plugin installs independently and incl
 | Draw a series, revise a recipe or compare saved images | [CAPE Render](plugins/cape-render/skills/cape-render/SKILL.md) · `cape-render@caferati` | [CAPE Render 0.1.1](https://github.com/rcaferati/cape-render/tree/v0.1.1) provides `cape-render` and `cape-verify`. |
 | Preview a drawing locally and deliver editable Figma layers | [Creative Figma CLI](plugins/creative-figma/skills/creative-figma/SKILL.md) · `creative-figma@caferati` | [Creative Figma CLI 0.2.1](https://github.com/rcaferati/creative-figma-cli/tree/v0.2.1) includes its own renderer. Only editor operations need a connected Figma file. |
 
-## Start with your registration
+## Install in Codex
 
-Use a Codex CLI with `codex plugin` support. Check which source already provides Caferati.
+Use a Codex CLI with `codex plugin` support. Check for an existing Caferati marketplace first.
 
 ```sh
 codex plugin marketplace list
-codex plugin list --available --json
 ```
 
-**Already using Creative Figma?** Keep the existing `caferati` registration, plugin and settings. A second source with the same name conflicts with it. If the plugin you want already appears, add only that plugin. If it is absent, keep your current setup and use the [portable CAPE skill](https://github.com/rcaferati/cape-principle/tree/v1.0.0/skills/cape) or [portable Render skill](https://github.com/rcaferati/cape-render/tree/v0.1.1/skills/cape-render). Copy the complete skill folder when using a portable skill. Choose one installation method per skill.
-
-**New registration.** This checkout is a self-hosted Codex marketplace. To try a reviewed local checkout with an empty profile, register its absolute path from the repository root. Keep the checkout in place.
+**If `caferati` is missing**, register the shared marketplace once from GitHub. An existing CLI installation can stay in place.
 
 ```sh
-codex plugin marketplace add "$(pwd -P)"
+codex plugin marketplace add rcaferati/agent-plugins
+```
+
+**If `caferati` is already listed**, keep that registration and skip the command above. This includes registrations from `rcaferati/creative-figma-cli`. Codex rejects a second source with the same name.
+
+Check which plugins your source offers and which are already installed.
+
+```sh
 codex plugin list --available --json
 ```
 
-For a Git-backed registration, use `codex plugin marketplace add rcaferati/agent-plugins` instead of the local path **only once that repository is available to you**. Register one source. Confirm that the three entries belong to Caferati.
+**Already using a portable skill?** Keep one copy of each skill. Codex can load both the portable and plugin copies. For example, if you already use portable Creative Figma and CAPE Render, add only `cape@caferati` to get CAPE.
 
-Run only the line for each plugin you want.
+Run only the lines for available plugins you want to add.
 
 ```sh
 codex plugin add cape@caferati
@@ -37,6 +41,17 @@ codex plugin add creative-figma@caferati
 ```
 
 Start a new Codex session and check that each selected skill appears once. If a command is missing, use the corresponding product’s installation guide above. The marketplace never installs npm packages or a browser.
+
+If your original catalog lacks a plugin, keep your registration and use the [portable CAPE skill](https://github.com/rcaferati/cape-principle/tree/v1.0.0/skills/cape) or [portable Render skill](https://github.com/rcaferati/cape-render/tree/v0.1.1/skills/cape-render). Copy the entire skill folder, including its references.
+
+### Alternative for a local checkout
+
+To test a local copy in a fresh profile, use its absolute path in place of the GitHub registration. Run this from the repository root and keep the checkout in place.
+
+```sh
+codex plugin marketplace add "$(pwd -P)"
+codex plugin list --available --json
+```
 
 ## Try one task
 
@@ -66,6 +81,8 @@ python3 -IB tests/test_build.py ../upstream
 ```
 
 To review one package independently, add `--only cape` to the build command. To generate files, supply `--out` with a new directory. For a release, edit only the affected entry in `sources.json`, increase its plugin version and pass `--previous` with the full commit of the last reviewed marketplace release. Compare the generated files before incorporating them. Check the npm archive separately against the recorded SHA-256. Verify both siblings and rehearse the original registration before distributing a change.
+
+For Creative Figma, record the source tag, npm runtime, original plugin (`upstreamPluginVersion`) and compact wrapper (`pluginVersion`) separately. Reserve versions of the full package in `reservedOriginalVersions` before assigning a wrapper version. A reservation does not announce a release. The original catalog may also list CAPE and Render at pinned commits. Verify that each pin is publicly accessible and installs correctly before distributing those entries.
 
 ## Licensing
 

@@ -51,6 +51,10 @@ class Catalog(unittest.TestCase):
         with self.assertRaises(ValueError):
             b.inventory(RAW.replace(b'"LICENSE.md":', b'"LICENSE.md": {}, "LICENSE.md":'))
         changes = [
+            ("", "format", 1), ("reservedOriginalVersions", "creative-figma", []),
+            ("reservedOriginalVersions", "creative-figma", ["0.2.1", "0.2.1"]),
+            ("reservedOriginalVersions", "creative-figma", ["0.2.1", "0.2.3-rc"]),
+            ("plugins/2", "upstreamPluginVersion", "0.2.0"),
             ("", "unknown", True), ("", "marketplace", "Caferati"),
             ("policy", "installation", "INSTALLED_BY_DEFAULT"),
             ("plugins/0", "name", "CAPE"), ("plugins/0", "tag", "main"),
@@ -106,6 +110,95 @@ class Catalog(unittest.TestCase):
             with self.assertRaises(ValueError):
                 b.compare(self.files, bad)
 
+    def test_original_catalog(self):
+        original = b.unpack(b.pinned(SPEC["plugins"][2], SOURCES)[b.CATALOG])
+        root, = [e for e in original["plugins"] if e["name"] == "creative-figma"]
+        cape, render = b.unpack(self.files[b.CATALOG])["plugins"][:2]
+        for i, entry in enumerate([cape, render], 1):
+            entry["source"] = {"source": "git-subdir",
+                               "url": "https://github.com/rcaferati/agent-plugins.git",
+                               "path": "plugins/" + entry["name"], "sha": str(i)*40}
+
+        def validate(entries):
+            b.check_original_catalog(SPEC, b.encode(dict(original, plugins=entries)))
+
+        for entries in ([root], [root, cape], [render, root], [cape, root, render]):
+            validate(entries)
+        for entries in ([], [cape], [root, root], [root, cape, cape],
+                        [root, dict(cape, name="other")], [root, dict(cape, category="Design")],
+                        [dict(root, source={"source": "local", "path": "./other"})],
+                        [dict(root, policy={})], [root, dict(render, policy={})]):
+            with self.subTest(entries=entries), self.assertRaises(ValueError):
+                validate(entries)
+        for key, value in [("url", "https://example.org/other.git"), ("source", "local"),
+                           ("ref", "main"), ("path", "plugins/cape-render"),
+                           ("sha", "main"), ("sha", "0"*40), ("sha", "a"*39)]:
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                validate([root, dict(cape, source=cape["source"] | {key: value})])
+        for change in ({"name": "other"}, {"interface": {}}, {"extra": True}):
+            with self.assertRaises(ValueError):
+                b.check_original_catalog(SPEC, b.encode(original | change))
+
+    def test_original_and_compact_versions(self):
+        p = SPEC["plugins"][2]
+        blobs = b.pinned(p, SOURCES)
+        original = b.unpack(blobs["plugin.json"])
+        self.assertEqual(original["version"], p["upstreamPluginVersion"])
+        major = max(b.version(v)[0] for v in
+                    [*SPEC["reservedOriginalVersions"]["creative-figma"], p["pluginVersion"]]) + 1
+        full, wrapper = f"{major}.0.0", f"{major}.0.1"
+        later = dict(original, version=full)
+        changed = blobs | {"plugin.json": b.encode(later)}
+        with self.assertRaisesRegex(ValueError, "wrong upstream version"):
+            b.package(SPEC, p, changed)
+        trial = deepcopy(SPEC)
+        trial["reservedOriginalVersions"]["creative-figma"].append(full)
+        trial["plugins"][2].update(upstreamPluginVersion=full, pluginVersion=wrapper)
+        trial = b.inventory(b.encode(trial))
+        package = b.package(trial, trial["plugins"][2], changed)
+        compact = b.unpack(package["plugins/creative-figma/plugin.json"])
+        self.assertEqual(compact, dict(original, version=wrapper))
+        collision = deepcopy(SPEC)
+        collision["plugins"][2]["pluginVersion"] = SPEC["reservedOriginalVersions"]["creative-figma"][-1]
+        with self.assertRaisesRegex(ValueError, "collides"):
+            b.inventory(b.encode(collision))
+        with self.assertRaisesRegex(ValueError, "runtime manifest mismatch"):
+            b.pinned(dict(p, npm=p["npm"]+"0"), SOURCES)
+
+    def test_version_history(self):
+        # Model the first schema transition independently of later upstream releases.
+        current = deepcopy(SPEC)
+        current["plugins"][2].update(tag="v0.2.1", upstreamPluginVersion="0.2.1", pluginVersion="0.2.2")
+        current["reservedOriginalVersions"]["creative-figma"] = ["0.2.1", "0.2.3"]
+        old = deepcopy(current)
+        old["format"] = 1
+        del old["reservedOriginalVersions"]
+        del old["plugins"][2]["upstreamPluginVersion"]
+        with self.assertRaises(ValueError):
+            b.inventory(b.encode(old))
+        legacy = b.inventory(b.encode(old), historical=True)
+        b.release_guard(current, self.files, legacy, self.files)
+        with self.assertRaisesRegex(ValueError, "removed original"):
+            b.release_guard(legacy, self.files, current, self.files)
+        later = deepcopy(current)
+        later["plugins"][2]["pluginVersion"] = "0.2.4"
+        later["reservedOriginalVersions"]["creative-figma"].insert(1, "0.2.2")
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            b.release_guard(b.inventory(b.encode(later)), self.files, current, self.files)
+
+    def test_installation_routes(self):
+        readme = (ROOT / "README.md").read_text()
+        primary, alternate = readme.split("### Alternative for a local checkout")
+        self.assertEqual([s for s in primary.splitlines() if s.startswith("codex ")], [
+            "codex plugin marketplace list",
+            "codex plugin marketplace add rcaferati/agent-plugins",
+            "codex plugin list --available --json",
+            *[f"codex plugin add {name}@caferati" for name in b.PRODUCTS],
+        ])
+        self.assertIn('codex plugin marketplace add "$(pwd -P)"', alternate)
+        self.assertIn("keep that registration", primary)
+        self.assertIn("portable and plugin copies", primary)
+
     def test_files_and_links(self):
         name = "plugins/cape/skills/cape/SKILL.md"
         for attack in ("symlink", "executable", "extra", "missing", "edited", "subtree", "unknown catalog"):
@@ -140,6 +233,8 @@ class Catalog(unittest.TestCase):
                 spec = deepcopy(SPEC)
                 p = spec["plugins"][i]
                 x, y, z = b.version(p["pluginVersion"])
+                while f"{x}.{y}.{z+1}" in spec["reservedOriginalVersions"].get(name, []):
+                    z += 1
                 p["pluginVersion"] = f"{x}.{y}.{z+1}"
                 files = b.generate(b.inventory(b.encode(spec)), SOURCES)
                 changed = {k for k in self.files if files[k] != self.files[k]}

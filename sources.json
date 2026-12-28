@@ -1,8 +1,11 @@
 {
-  "format": 1,
+  "format": 2,
   "marketplace": "caferati",
   "displayName": "Caferati",
   "author": "Rafael Caferati",
+  "reservedOriginalVersions": {
+    "creative-figma": ["0.2.1", "0.2.3"]
+  },
   "policy": {
     "installation": "AVAILABLE",
     "authentication": "ON_INSTALL"
@@ -160,6 +163,7 @@
     {
       "name": "creative-figma",
       "repository": "rcaferati/creative-figma-cli",
+      "upstreamPluginVersion": "0.2.1",
       "tag": "v0.2.1",
       "commit": "3b79393903e1a1f2cf6f0aaacc90eac65bbedd47",
       "npm": "creative-figma@0.2.1",
