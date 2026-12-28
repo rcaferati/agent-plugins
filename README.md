@@ -14,7 +14,7 @@ Use a Codex CLI with `codex plugin` support. Check which source already provides
 
 ```sh
 codex plugin marketplace list
-codex plugin list --available
+codex plugin list --available --json
 ```
 
 **Already using Creative Figma?** Keep the existing `caferati` registration, plugin and settings. A second source with the same name conflicts with it. If the plugin you want already appears, add only that plugin. If it is absent, keep your current setup and use the [portable CAPE skill](https://github.com/rcaferati/cape-principle/tree/v1.0.0/skills/cape) or [portable Render skill](https://github.com/rcaferati/cape-render/tree/v0.1.1/skills/cape-render). Copy the complete skill folder when using a portable skill. Choose one installation method per skill.
@@ -23,7 +23,7 @@ codex plugin list --available
 
 ```sh
 codex plugin marketplace add "$(pwd -P)"
-codex plugin list --available
+codex plugin list --available --json
 ```
 
 For a Git-backed registration, use `codex plugin marketplace add rcaferati/agent-plugins` instead of the local path **only once that repository is available to you**. Register one source. Confirm that the three entries belong to Caferati.
@@ -44,7 +44,7 @@ Start a new Codex session and check that each selected skill appears once. If a 
 - **CAPE Render** — “Draw two colorways of the same poster. Keep the type and placement fixed. Compare both local prints.”
 - **Creative Figma** — “Preview Night Bloom locally. Show me the image and keep the editor closed.”
 
-For local drawing, use Node.js 22.13 or later. On macOS, both tools use the [private render engine](https://github.com/rcaferati/cape-render/blob/v0.1.1/docs/cli.md#macos-engine). If the engine is missing, stop and follow that setup guide. Leave desktop Chrome closed. The generic browser path advice in the Render reference applies to other platforms. Saved print verification works without the engine.
+For local drawing, use Node.js 22.13 or later. On macOS, both tools share a private render engine. If it is missing on Apple silicon, follow the setup guide for the tool you have installed, either [standalone CAPE Render](https://github.com/rcaferati/cape-render/blob/v0.1.1/docs/cli.md#macos-engine) or [Creative Figma’s bundled renderer](https://github.com/rcaferati/creative-figma-cli/blob/v0.2.1/docs/cape.md#macos-previews). Install the engine only once. Leave desktop Chrome closed. The generic browser path advice in the Render reference applies to other platforms. Saved print verification works without the engine.
 
 For a handoff, use `cape-render "$RECIPE" --scene` and keep the recipe and complete output together. With Creative Figma installed, set `PRINT` to the returned print path and run `creative-figma check-print --recipe "$RECIPE" --print "$PRINT"`. This checks the saved input without redrawing. A preview grants no permission to change a document. Review and authorize a proposed write separately, then verify the actual result.
 
