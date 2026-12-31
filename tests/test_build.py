@@ -1,4 +1,4 @@
-"""Run with Python 3.11+ and the three local tagged repositories. No network."""
+"""Run with Python 3.11+, the three tagged repositories and the portable MCP ZIP."""
 from copy import deepcopy
 import os
 from pathlib import Path
@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -81,6 +82,79 @@ class Catalog(unittest.TestCase):
         bad["plugins"][1] = bad["plugins"][0]
         with self.assertRaises(ValueError):
             b.inventory(b.encode(bad))
+
+    def test_mcp_is_independent_and_complete(self):
+        with tempfile.TemporaryDirectory() as folder:
+            isolated = Path(folder)
+            zip_path = isolated / b.MCP_ARCHIVE
+            shutil.copyfile(SOURCES / b.MCP_ARCHIVE, zip_path)
+            files = b.generate(SPEC, isolated, "cape-mcp")
+            self.assertEqual(files, b.generated_tree(ROOT, "cape-mcp"))
+            prefix = "plugins/cape-mcp/"
+            with ZipFile(zip_path) as archive:
+                expected = {prefix + "server/" + key: archive.read(key) for key in archive.namelist()}
+            self.assertEqual(len(expected), 22)
+            self.assertEqual(files.keys() - expected.keys(), {prefix + "plugin.json", prefix + "mcp.json"})
+            self.assertEqual(expected, {key: files[key] for key in expected})
+            plugin = b.unpack(files[prefix + "plugin.json"])
+            self.assertEqual(plugin["name"], "cape-mcp")
+            self.assertIs(plugin["extensions"]["com.openai"]["requires_local_executor"], True)
+            self.assertEqual(plugin["license"], "MIT AND CC-BY-4.0 AND CC0-1.0")
+            launch = b.unpack(files[prefix + "mcp.json"])
+            self.assertEqual(launch["mcpServers"], {"cape-mcp": {
+                "type": "stdio", "command": "python3.11", "cwd": "${PLUGIN_ROOT}",
+                "args": ["-ISB", "${PLUGIN_ROOT}/server/cape_principle_mcp/bootstrap.py"],
+            }})
+            catalog = b.unpack(self.files[b.CATALOG])["plugins"]
+            self.assertEqual([e["name"] for e in catalog], [*b.PRODUCTS, "cape-mcp"])
+            self.assertEqual(catalog[-1], dict(name="cape-mcp", source=dict(source="local",
+                              path="./plugins/cape-mcp"), policy=SPEC["policy"], category="Developer Tools"))
+
+    def test_mcp_rejects_unverified_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            isolated = Path(folder)
+            archive = isolated / b.MCP_ARCHIVE
+            source = SOURCES / b.MCP_ARCHIVE
+            with self.assertRaises(FileNotFoundError):
+                b.generate(SPEC, isolated, b.MCP)
+            archive.symlink_to(source.resolve())
+            with self.assertRaises(ValueError):
+                b.generate(SPEC, isolated, b.MCP)
+            archive.unlink()
+            raw = source.read_bytes()
+            for damaged in (raw[:-1], raw[:-1] + bytes([raw[-1] ^ 1])):
+                archive.write_bytes(damaged)
+                with self.assertRaises(ValueError):
+                    b.generate(SPEC, isolated, b.MCP)
+
+    def test_mcp_release_boundary(self):
+        prefix = "plugins/cape-mcp/"
+        first = {k: v for k, v in self.files.items() if not k.startswith(prefix)}
+        catalog = b.unpack(first[b.CATALOG])
+        catalog["plugins"].pop()
+        first[b.CATALOG] = b.encode(catalog)
+        b.release_guard(SPEC, self.files, SPEC, first)
+        b.release_guard(SPEC, self.files, SPEC, self.files)
+        b.release_guard(SPEC, b.generated_tree(ROOT, b.MCP), SPEC, self.files, b.MCP)
+        for target in ("mcp.json", "server/cape_principle_mcp/bootstrap.py", "skills/cape/SKILL.md"):
+            altered = self.files | {prefix + target: b"unexpected"}
+            for only in (None, b.MCP):
+                with self.assertRaisesRegex(ValueError, "MCP changed"):
+                    b.release_guard(SPEC, altered, SPEC, self.files, only)
+        bad = b.unpack(self.files[b.CATALOG])
+        bad["plugins"][-1]["policy"]["installation"] = "INSTALLED_BY_DEFAULT"
+        with self.assertRaisesRegex(ValueError, "catalog drift"):
+            b.release_guard(SPEC, self.files | {b.CATALOG: b.encode(bad)}, SPEC, self.files)
+        with self.assertRaisesRegex(ValueError, "inconsistent MCP"):
+            b.release_guard(SPEC, self.files, SPEC, first | {b.CATALOG: self.files[b.CATALOG]})
+        with self.assertRaisesRegex(ValueError, "missing MCP manifest"):
+            b.release_guard(SPEC, first, SPEC, self.files)
+        key = prefix + "plugin.json"
+        x, y, z = b.version(b.MCP_MANIFEST["version"])
+        later = self.files | {key: b.encode(dict(b.MCP_MANIFEST, version=f"{x}.{y}.{z + 1}"))}
+        b.release_guard(SPEC, later, SPEC, self.files)
+        with self.assertRaisesRegex(ValueError, "MCP downgrade"):
+            b.release_guard(SPEC, self.files, SPEC, later)
 
     def test_bad_sources(self):
         for key, value in [("commit", "0"*40), ("tag", "v999.0.0")]:
@@ -194,10 +268,13 @@ class Catalog(unittest.TestCase):
             "codex plugin marketplace add rcaferati/agent-plugins",
             "codex plugin list --available --json",
             *[f"codex plugin add {name}@caferati" for name in b.PRODUCTS],
+            "codex plugin add cape-mcp@caferati",
         ])
         self.assertIn('codex plugin marketplace add "$(pwd -P)"', alternate)
         self.assertIn("keep that registration", primary)
         self.assertIn("portable and plugin copies", primary)
+        self.assertLess(primary.index("codex mcp list --json"), primary.index("codex plugin add cape-mcp@caferati"))
+        self.assertIn("codex plugin remove cape-mcp@caferati", primary)
 
     def test_files_and_links(self):
         name = "plugins/cape/skills/cape/SKILL.md"

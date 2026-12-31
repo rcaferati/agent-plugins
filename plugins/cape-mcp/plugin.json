@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cape-mcp",
+  "version": "0.1.0",
+  "description": "CAPE means Creative Agency, Predictable Execution. Review an agent’s tools or workflow, inspect the evidence behind a claim or check a finite model offline. Requires Python 3.11 on PATH.",
+  "author": {
+    "name": "Rafael Caferati"
+  },
+  "homepage": "https://github.com/rcaferati/cape-mcp#readme",
+  "repository": "https://github.com/rcaferati/cape-mcp",
+  "license": "MIT AND CC-BY-4.0 AND CC0-1.0",
+  "keywords": [
+    "cape",
+    "mcp",
+    "agents",
+    "architecture"
+  ],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "CAPE MCP",
+        "shortDescription": "Review agent decisions offline",
+        "longDescription": "CAPE means Creative Agency, Predictable Execution. Use it to review an agent’s tools or workflow when a useful choice disappears, actions have surprising effects, or verification consumes the budget. Decide what should be free to change and what must stay predictable. Read a claim, inspect its evidence or check a finite model directly.",
+        "category": "Developer Tools",
+        "defaultPrompt": [
+          "Use CAPE to find which restrictions might explain why an agent keeps repeating the same layout. Check the evidence."
+        ]
+      }
+    }
+  }
+}

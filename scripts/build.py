@@ -1,6 +1,7 @@
-"""Reproduce Codex plugins from tagged, local Git objects without checking them out."""
+"""Reproduce Codex plugins offline from pinned Git objects and a portable release."""
 import argparse
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import stat
 import subprocess
 import sys
 from urllib.parse import unquote
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ".agents/plugins/marketplace.json"
@@ -23,6 +25,57 @@ PRODUCTS = {
 LEGAL = {"LICENSE.md", "docs/LICENSES/CC-BY-4.0.txt", "docs/LICENSES/CC0-1.0.txt"}
 SEMVER = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 DIGEST = r"[0-9a-f]{64}"
+
+# The optional MCP plugin has its own version and source. It contributes no skill.
+MCP = "cape-mcp"
+MCP_ARCHIVE = "cape-principle-mcp-0.1.0.zip"
+MCP_SHA256 = "f6f17a87faf4e23a7538e2b88a81ccf934e3bb23cad6a4e5016e231c2dbdd45f"
+MCP_MANIFEST = {
+    "$schema": SCHEMA,
+    "name": MCP,
+    "version": "0.1.0",
+    "description": ("CAPE means Creative Agency, Predictable Execution. Review an agent’s tools or workflow, "
+                    "inspect the evidence behind a claim or check a finite model offline. Requires Python 3.11 on PATH."),
+    "author": {"name": "Rafael Caferati"},
+    "homepage": "https://github.com/rcaferati/cape-mcp#readme",
+    "repository": "https://github.com/rcaferati/cape-mcp",
+    "license": "MIT AND CC-BY-4.0 AND CC0-1.0",
+    "keywords": ["cape", "mcp", "agents", "architecture"],
+    "extensions": {"com.openai": {
+        "requires_local_executor": True,
+        "interface": {
+            "displayName": "CAPE MCP",
+            "shortDescription": "Review agent decisions offline",
+            "longDescription": (
+                "CAPE means Creative Agency, Predictable Execution. Use it to review an agent’s tools or workflow "
+                "when a useful choice disappears, actions have surprising effects, or verification consumes the budget. "
+                "Decide what should be free to change and what must stay predictable. Read a claim, inspect its "
+                "evidence or check a finite model directly."),
+            "category": "Developer Tools",
+            "defaultPrompt": [
+                "Use CAPE to find which restrictions might explain why an agent keeps repeating the same layout. "
+                "Check the evidence."
+            ],
+        },
+    }},
+}
+MCP_LAUNCH = {
+    "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+    "mcpServers": {MCP: {
+        "type": "stdio", "command": "python3.11",
+        "args": ["-ISB", "${PLUGIN_ROOT}/server/cape_principle_mcp/bootstrap.py"],
+        "cwd": "${PLUGIN_ROOT}",
+    }},
+}
+MCP_MEMBERS = {
+    "README.md", "NOTICE.md", "SECURITY.md", "CONTRIBUTING.md",
+    "docs/usage.md", "docs/installation.md",
+    "LICENSES/MIT.txt", "LICENSES/CC-BY-4.0.txt", "LICENSES/CC0-1.0.txt",
+    "cape_principle_mcp/data/manifest.json", "cape_principle_mcp/data/collection.json",
+    *("cape_principle_mcp/" + m + ".py" for m in (
+        "__init__", "bootstrap", "calculators", "discovery", "finite", "knowledge",
+        "loopback", "mcp_schemas", "rpc", "server", "worker")),
+}
 
 
 def require(ok, message):
@@ -193,7 +246,7 @@ def pinned(p, sources):
 
 
 def check_links(files):
-    """Validate the relative Markdown links and anchors used in the three skills."""
+    """Validate relative Markdown links and anchors in a generated package."""
     count = 0
     for path, data in files.items():
         if not path.endswith(".md"):
@@ -279,6 +332,23 @@ See the [original terms]({url}/blob/{commit}/LICENSE.md) for the complete attrib
     return {f"plugins/{name}/{key}": data for key, data in result.items()}
 
 
+def mcp_package(sources):
+    path = sources / MCP_ARCHIVE
+    info = path.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_size == 713523, "unexpected MCP archive")
+    raw = path.read_bytes()
+    require(sha(raw) == MCP_SHA256, "MCP archive digest mismatch")
+    with ZipFile(BytesIO(raw)) as archive:
+        require(sorted(archive.namelist()) == sorted(MCP_MEMBERS), "unexpected MCP inventory")
+        require(all(item.external_attr >> 16 == 0o100644 for item in archive.infolist()),
+                "unexpected MCP member mode")
+        files = {"server/" + name: archive.read(name) for name in sorted(MCP_MEMBERS)}
+    files["plugin.json"] = encode(MCP_MANIFEST)
+    files["mcp.json"] = encode(MCP_LAUNCH)
+    check_links(files)
+    return {f"plugins/{MCP}/{key}": data for key, data in files.items()}
+
+
 def generate(spec, sources, only=None):
     result = {}
     entries = []
@@ -290,6 +360,10 @@ def generate(spec, sources, only=None):
         ui = p["metadata"]["extensions"]["com.openai"]["interface"]
         entries.append({"name": name, "source": {"source": "local", "path": "./plugins/" + name},
                         "policy": spec["policy"], "category": ui["category"]})
+    if only in (None, MCP):
+        result.update(mcp_package(sources))
+        entries.append({"name": MCP, "source": {"source": "local", "path": "./plugins/" + MCP},
+                        "policy": spec["policy"], "category": "Developer Tools"})
     if not only:
         result[CATALOG] = encode({"name": spec["marketplace"],
                                   "interface": {"displayName": spec["displayName"]}, "plugins": entries})
@@ -324,6 +398,31 @@ def release_guard(spec, files, old_spec, old_files, only=None):
     """Compare with the last reviewed tree, including the plugin's own catalog entry."""
     def part(tree, name):
         return {key: data for key, data in tree.items() if key.startswith(f"plugins/{name}/")}
+
+    if only in (None, MCP):
+        def adapter(tree, *, previous=False):
+            payload = part(tree, MCP)
+            entry = None
+            if CATALOG in tree:
+                rows = [e for e in unpack(tree[CATALOG])["plugins"] if e["name"] == MCP]
+                require(len(rows) == int(bool(payload)), "inconsistent MCP catalog")
+                entry = rows[0] if rows else None
+            elif only is None:
+                raise ValueError("missing catalog")
+            if previous and not payload:
+                return None, None
+            require(f"plugins/{MCP}/plugin.json" in payload, "missing MCP manifest")
+            plugin = unpack(payload[f"plugins/{MCP}/plugin.json"])
+            require(plugin["name"] == MCP, "wrong MCP identity")
+            return version(plugin["version"]), entry
+
+        new_version, new_entry = adapter(files)
+        old_version, old_entry = adapter(old_files, previous=True)
+        if old_version is not None:
+            require(new_version >= old_version, "MCP downgrade")
+            if new_version == old_version:
+                require(part(files, MCP) == part(old_files, MCP), "MCP changed without a new plugin version")
+                require(only == MCP or new_entry == old_entry, "MCP catalog drift")
 
     if only in (None, "creative-figma"):
         prior = set(old_spec["reservedOriginalVersions"]["creative-figma"])
@@ -372,8 +471,8 @@ def write_new(root, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sources", type=Path, required=True, help="directory of tagged Git repositories")
-    parser.add_argument("--only", choices=PRODUCTS, help="build one plugin without its siblings")
+    parser.add_argument("--sources", type=Path, required=True, help="directory of tagged Git repositories and MCP ZIP")
+    parser.add_argument("--only", choices=(*PRODUCTS, MCP), help="build one plugin without its siblings")
     parser.add_argument("--out", type=Path, help="new folder to create instead of checking this tree")
     parser.add_argument("--previous", help="reviewed marketplace commit to enforce version boundaries")
     args = parser.parse_args()

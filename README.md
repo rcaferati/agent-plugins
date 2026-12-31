@@ -25,6 +25,7 @@ Before installing, check the project and home directories for existing copies in
 | Compare agent workflows, diagnose a limitation or write a project brief | [The CAPE Principle](plugins/cape/skills/cape/SKILL.md) · `cape@caferati` | The guidance works offline. The [CAPE CLI](https://www.npmjs.com/package/cape-principle/v/0.1.0) is optional. |
 | Draw a series, revise a recipe or compare saved images | [CAPE Render](plugins/cape-render/skills/cape-render/SKILL.md) · `cape-render@caferati` | [CAPE Render 0.1.1](https://github.com/rcaferati/cape-render/tree/v0.1.1) provides `cape-render` and `cape-verify`. |
 | Preview a drawing locally and deliver editable Figma layers | [Creative Figma CLI](plugins/creative-figma/skills/creative-figma/SKILL.md) · `creative-figma@caferati` | [Creative Figma CLI 0.2.1](https://github.com/rcaferati/creative-figma-cli/tree/v0.2.1) includes its own renderer. Only editor operations need a connected Figma file. |
+| Query the research, trace a claim or check a finite model | [CAPE MCP](plugins/cape-mcp/server/docs/usage.md) · `cape-mcp@caferati` | Twelve read-only tools. Codex needs a trusted `python3.11` on its PATH. The server runs locally over stdio. |
 
 ## Install in Codex
 
@@ -62,6 +63,16 @@ Start a new Codex session and check that each selected skill appears once. If a 
 
 If your original catalog lacks a plugin, keep your registration and use the [portable CAPE skill](https://github.com/rcaferati/cape-principle/tree/v1.0.0/skills/cape) or [portable Render skill](https://github.com/rcaferati/cape-render/tree/v0.1.1/skills/cape-render). Copy the entire skill folder, including its references.
 
+### Optional CAPE MCP server
+
+The server works independently or alongside the CAPE skill. It bundles the [portable runtime](plugins/cape-mcp/server/README.md) and supplies no extra skill. Before adding it, run `codex mcp list --json` and inspect configured names, commands and active plugins. Skip installation if CAPE is already served under `cape` or another alias, or if `cape-mcp` is occupied, even by a disabled entry. On the tested client a manual `cape-mcp` registration took precedence. Confirm that Codex resolves `python3.11` to a trusted interpreter.
+
+```sh
+codex plugin add cape-mcp@caferati
+```
+
+In a fresh session, verify that all twelve tools are available. Try `get_conclusion` with `{"id":"13"}` and check the source. Your client may forward inputs or results to its provider. Review the [privacy guidance](plugins/cape-mcp/server/SECURITY.md). To remove only the adapter, run `codex plugin remove cape-mcp@caferati` and check the remaining tools and skills in a new session.
+
 ### Alternative for a local checkout
 
 To test a local copy in a fresh profile, use its absolute path in place of the GitHub registration. Run this from the repository root and keep the checkout in place.
@@ -83,7 +94,7 @@ For a handoff, use `cape-render "$RECIPE" --scene` and keep the recipe and compl
 
 ## Updates and recovery
 
-The [inventory](sources.json) records independent plugin and product versions. The Creative Figma wrapper is 0.2.2 because it packages only the skill, manifest and license. The original 0.2.1 plugin and the shared wrapper carry the same skill.
+The [skill inventory](sources.json) records independent plugin and product versions. The [builder](scripts/build.py) pins the MCP adapter and portable server separately. The Creative Figma wrapper is 0.2.2 because it packages only the skill, manifest and license. The original 0.2.1 plugin and the shared wrapper carry the same skill.
 
 Before a Git marketplace refresh, check the source, revision and enabled state of installed siblings. Leave managed, pinned, customized or newer installations in place until the owner reviews a compatible update. For an ordinary registration, use `codex plugin marketplace upgrade caferati` after confirming the release supports that source. Recheck the available and installed versions in a new session. A failed refresh can advance the catalog while retaining an older plugin. Inspect both before retrying. Preserve working files and settings. Avoid editing caches, removing the registration or re-enabling a disabled plugin during recovery.
 
@@ -91,14 +102,14 @@ To remove just one installed plugin, specify its full ID, for example `codex plu
 
 ## Reproduce the packages
 
-The [catalog](.agents/plugins/marketplace.json) points to three local subdirectories. For maintenance, use Python 3.11 or later and Git. Place tagged clones of `cape-principle`, `cape-render` and `creative-figma-cli` under a separate directory named `upstream` beside this checkout. The builder reads Git objects at the pinned commits. It never fetches, checks out a branch or edits a source repository.
+The [catalog](.agents/plugins/marketplace.json) points to four local subdirectories. For maintenance, use Python 3.11 or later and Git. Place tagged clones of `cape-principle`, `cape-render` and `creative-figma-cli` under a separate directory named `upstream` beside this checkout. Place the verified [cape-principle-mcp-0.1.0.zip](https://github.com/rcaferati/cape-mcp/releases/tag/v0.1.0) in the same directory. The builder verifies the ZIP digest and reads Git objects at the pinned commits. It never fetches, checks out a branch or edits a source repository.
 
 ```sh
 python3 -IB scripts/build.py --sources ../upstream
 python3 -IB tests/test_build.py ../upstream
 ```
 
-To review one package independently, add `--only cape` to the build command. To generate files, supply `--out` with a new directory. For a release, edit only the affected entry in `sources.json`, increase its plugin version and pass `--previous` with the full commit of the last reviewed marketplace release. Compare the generated files before incorporating them. Check the npm archive separately against the recorded SHA-256. Verify both siblings and rehearse the original registration before distributing a change.
+To review one package independently, add `--only cape` for the skill or `--only cape-mcp` for the server. Each needs only its own inputs. To generate files, supply `--out` with a new directory. For a release, update the affected skill entry in `sources.json` or the MCP pins and declarations in `scripts/build.py`, increase its plugin version and pass `--previous` with the full commit of the last reviewed marketplace release. Compare the generated files before incorporating them. Check applicable npm archives separately against their recorded SHA-256. Verify unaffected siblings and rehearse the original registration before distributing a change.
 
 For Creative Figma, record the source tag, npm runtime, original plugin (`upstreamPluginVersion`) and compact wrapper (`pluginVersion`) separately. Reserve versions of the full package in `reservedOriginalVersions` before assigning a wrapper version. A reservation does not announce a release. The original catalog may also list CAPE and Render at pinned commits. Verify that each pin is publicly accessible and installs correctly before distributing those entries.
 
@@ -111,3 +122,5 @@ The CAPE skill contains Markdown instructions and references. It has no executab
 ## Licensing
 
 The [MIT license](LICENSE) covers marketplace code, manifests and configuration. The drawing tools retain their MIT notices. [CAPE’s notice](plugins/cape/NOTICE.md) identifies the CC0 1.0 guide and the CC BY 4.0 instructions and references. Preserve the credit and license and identify any changes when redistributing that writing.
+
+The bundled [CAPE MCP notice](plugins/cape-mcp/server/NOTICE.md) maps the MIT software, CC BY 4.0 writing and CC0 guide and data to their respective terms.
